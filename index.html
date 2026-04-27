@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"/>
+<meta name="theme-color" content="#0a0a2e"/>
+<title>タブ対戦！2人ゲーム</title>
+<link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+P+One&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;overflow:hidden}
+body{
+  font-family:"Mochiy Pop P One",system-ui,sans-serif;
+  color:#fff;
+  background:
+    radial-gradient(600px 400px at 20% 20%,rgba(99,102,241,.4),transparent 70%),
+    radial-gradient(600px 400px at 80% 80%,rgba(236,72,153,.35),transparent 70%),
+    linear-gradient(180deg,#0a0a2e,#000);
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+}
+#app{
+  position:relative;z-index:1;
+  display:flex;flex-direction:column;align-items:center;
+  height:100dvh;padding:14px 16px;gap:10px;
+  max-width:480px;margin:0 auto;
+}
+header{width:100%;display:flex;justify-content:space-between;align-items:center}
+.title{
+  font-size:clamp(18px,5.5vw,26px);
+  color:#a5f3fc;-webkit-text-stroke:2.5px #000;paint-order:stroke fill;
+  text-shadow:3px 3px 0 #6366f1,5px 5px 0 #000;
+  margin:0;transform:rotate(-2deg);
+}
+.tag{
+  background:#6366f1;border:2.5px solid #000;
+  color:#fff;padding:4px 10px;border-radius:999px;
+  font-size:11px;font-weight:900;
+  box-shadow:2px 2px 0 #000;
+}
+
+/* Status bar */
+.status{
+  width:100%;background:rgba(255,255,255,.08);
+  border:2px solid rgba(255,255,255,.2);border-radius:14px;
+  padding:10px 16px;text-align:center;font-size:13px;
+  color:#a5f3fc;min-height:42px;display:flex;align-items:center;justify-content:center;
+}
+.status.connected{color:#4ade80;border-color:#4ade80;}
+.status.waiting{color:#fbbf24;border-color:#fbbf24;animation:blink .9s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.5}}
+
+/* Score */
+.score-row{
+  width:100%;display:flex;gap:10px;
+}
+.score-box{
+  flex:1;background:rgba(255,255,255,.08);border:3px solid #000;
+  border-radius:16px;padding:10px;text-align:center;
+  box-shadow:4px 4px 0 #000;
+}
+.score-box.me{border-color:#a5f3fc;background:rgba(165,243,252,.12);}
+.score-box.opp{border-color:#f9a8d4;background:rgba(249,168,212,.12);}
+.score-label{font-size:11px;opacity:.8;margin-bottom:4px;}
+.score-num{font-size:clamp(32px,10vw,48px);line-height:1;color:#fff;text-shadow:2px 2px 0 #000;}
+.score-box.me .score-num{color:#a5f3fc;}
+.score-box.opp .score-num{color:#f9a8d4;}
+
+/* Target */
+.target-area{
+  flex:1;width:100%;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;
+  min-height:0;
+}
+.target-label{font-size:13px;opacity:.7;letter-spacing:.05em;}
+.target-shape{
+  width:min(200px,50vw);height:min(200px,50vw);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:clamp(60px,18vw,90px);
+  cursor:pointer;
+  border:5px solid #000;
+  box-shadow:6px 6px 0 #000,0 0 30px rgba(165,243,252,.4);
+  transition:transform .05s,box-shadow .05s;
+  position:relative;overflow:hidden;
+}
+.target-shape::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.2) 0%,transparent 60%);
+  pointer-events:none;
+}
+.target-shape:active{transform:scale(.94);box-shadow:2px 2px 0 #000,0 0 10px rgba(165,243,252,.2);}
+
+/* Hit flash */
+.hit-flash{animation:hitFlash .2s ease-out;}
+@keyframes hitFlash{0%{filter:brightness(2)}100%{filter:brightness(1)}}
+
+/* Round result */
+.round-result{
+  font-size:clamp(18px,5vw,24px);
+  text-align:center;min-height:30px;
+  text-shadow:2px 2px 0 #000;
+}
+.round-result.win{color:#4ade80;}
+.round-result.lose{color:#f87171;}
+.round-result.tie{color:#fbbf24;}
+
+/* Tap button (big) */
+.tap-btn{
+  width:100%;padding:20px;
+  background:linear-gradient(180deg,#6366f1,#4338ca);
+  border:4px solid #000;border-radius:18px;
+  color:#fff;font-family:"Mochiy Pop P One",sans-serif;
+  font-size:clamp(20px,6vw,28px);cursor:pointer;
+  box-shadow:6px 6px 0 #000;
+  letter-spacing:.03em;
+  transition:transform .05s,box-shadow .05s;
+}
+.tap-btn:active{transform:translate(3px,3px);box-shadow:2px 2px 0 #000;}
+.tap-btn:disabled{opacity:.5;cursor:default;}
+
+/* How to */
+.howto{
+  font-size:11px;opacity:.6;text-align:center;line-height:1.6;
+}
+
+/* Winner overlay */
+#winner-overlay{
+  display:none;position:fixed;inset:0;z-index:100;
+  background:rgba(0,0,0,.85);
+  flex-direction:column;align-items:center;justify-content:center;gap:20px;
+}
+#winner-overlay.show{display:flex;}
+.winner-text{
+  font-size:clamp(32px,10vw,52px);
+  text-shadow:4px 4px 0 #000;text-align:center;
+}
+.winner-sub{font-size:14px;opacity:.8;text-align:center;}
+.retry-btn{
+  background:linear-gradient(180deg,#4ade80,#16a34a);
+  border:4px solid #000;color:#fff;
+  font-family:"Mochiy Pop P One",sans-serif;
+  font-size:20px;padding:14px 32px;border-radius:14px;
+  cursor:pointer;box-shadow:5px 5px 0 #000;
+}
+.retry-btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 class="title">タブ対戦！</h1>
+    <span class="tag">2人ゲーム</span>
+  </header>
+
+  <div class="status" id="status">🔄 接続中...</div>
+
+  <div class="score-row">
+    <div class="score-box me">
+      <div class="score-label">👤 あなた</div>
+      <div class="score-num" id="my-score">0</div>
+    </div>
+    <div class="score-box opp">
+      <div class="score-label">👥 相手</div>
+      <div class="score-num" id="opp-score">0</div>
+    </div>
+  </div>
+
+  <div class="target-area">
+    <div class="target-label" id="target-label">ターゲット出現待ち...</div>
+    <div class="target-shape" id="target" style="background:#374151;display:none;" onclick="tapTarget()">
+      <span id="target-emoji">🎯</span>
+    </div>
+    <div class="round-result" id="round-result"></div>
+  </div>
+
+  <button class="tap-btn" id="start-btn" onclick="startGame()">🎮 ゲーム開始</button>
+
+  <div class="howto">
+    別タブでこのページを開いて2人で遊べます！<br>
+    ターゲットが出たら素早くタップ！先にタップした方が勝ち！
+  </div>
+</div>
+
+<div id="winner-overlay">
+  <div class="winner-text" id="winner-text">🎉 あなたの勝ち！</div>
+  <div class="winner-sub" id="winner-sub">3勝先取</div>
+  <button class="retry-btn" onclick="resetGame()">🔄 もう一度</button>
+</div>
+
+<script>
+const CHANNEL = 'tab2p-game-v1';
+const WIN_SCORE = 3;
+
+let bc;
+let myId = Math.random().toString(36).slice(2,8);
+let peerId = null;
+let myScore = 0;
+let oppScore = 0;
+let roundActive = false;
+let isHost = false;
+let targetTimeout = null;
+
+function init() {
+  bc = new BroadcastChannel(CHANNEL);
+  bc.onmessage = handleMsg;
+  // Announce presence
+  send({ type: 'hello', id: myId });
+  setStatus('🟡 別タブでこのページを開いてね', 'waiting');
+  document.getElementById('start-btn').disabled = true;
+}
+
+function send(data) {
+  bc.postMessage({ ...data, from: myId });
+}
+
+function handleMsg(e) {
+  const d = e.data;
+  if (d.from === myId) return;
+
+  if (d.type === 'hello') {
+    peerId = d.id;
+    // Reply
+    send({ type: 'hello-ack', id: myId });
+    setStatus('🟢 相手が接続されました！', 'connected');
+    document.getElementById('start-btn').disabled = false;
+    // Determine host (lower id = host)
+    isHost = myId < peerId;
+  }
+  if (d.type === 'hello-ack') {
+    peerId = d.id;
+    setStatus('🟢 相手が接続されました！', 'connected');
+    document.getElementById('start-btn').disabled = false;
+    isHost = myId < peerId;
+  }
+  if (d.type === 'start') {
+    startRound(d.emoji, d.color, d.delay);
+  }
+  if (d.type === 'tap') {
+    // Opponent tapped
+    if (roundActive) {
+      roundActive = false;
+      clearTimeout(targetTimeout);
+      hideTarget();
+      oppScore++;
+      document.getElementById('opp-score').textContent = oppScore;
+      showRoundResult('lose', '😢 負け！');
+      checkWin();
+    }
+  }
+  if (d.type === 'reset') {
+    doReset();
+  }
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = 'status ' + (cls || '');
+}
+
+function startGame() {
+  if (!peerId) return;
+  if (!isHost) {
+    setStatus('⏳ ホストがゲームを開始するのを待っています...', 'waiting');
+    document.getElementById('start-btn').disabled = true;
+    return;
+  }
+  document.getElementById('start-btn').disabled = true;
+  scheduleRound();
+}
+
+const EMOJIS = ['🎯','⭐','🔥','💎','🍎','🎪','🚀','🌈'];
+const COLORS = ['#f97316','#3b82f6','#10b981','#8b5cf6','#ec4899','#ef4444','#f59e0b','#06b6d4'];
+
+function scheduleRound() {
+  const delay = 1500 + Math.random() * 2500;
+  const emoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+  const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+  document.getElementById('target-label').textContent = '準備して...';
+  document.getElementById('round-result').textContent = '';
+  send({ type: 'start', emoji, color, delay });
+  startRound(emoji, color, delay);
+}
+
+function startRound(emoji, color, delay) {
+  roundActive = false;
+  document.getElementById('target').style.display = 'none';
+  document.getElementById('target-label').textContent = '準備して...';
+  document.getElementById('round-result').textContent = '';
+
+  targetTimeout = setTimeout(() => {
+    showTarget(emoji, color);
+    roundActive = true;
+    // Auto-miss after 3s
+    targetTimeout = setTimeout(() => {
+      if (roundActive) {
+        roundActive = false;
+        hideTarget();
+        showRoundResult('tie', '⏱ 時間切れ！');
+        if (isHost) setTimeout(scheduleRound, 1800);
+      }
+    }, 3000);
+  }, delay);
+}
+
+function showTarget(emoji, color) {
+  const t = document.getElementById('target');
+  t.style.display = 'flex';
+  t.style.background = color;
+  t.style.boxShadow = `6px 6px 0 #000, 0 0 40px ${color}88`;
+  document.getElementById('target-emoji').textContent = emoji;
+  document.getElementById('target-label').textContent = '今だ！タップ！';
+  t.classList.remove('hit-flash');
+}
+
+function hideTarget() {
+  document.getElementById('target').style.display = 'none';
+  document.getElementById('target-label').textContent = '次のラウンド準備中...';
+}
+
+function tapTarget() {
+  if (!roundActive) return;
+  roundActive = false;
+  clearTimeout(targetTimeout);
+  send({ type: 'tap' });
+  myScore++;
+  document.getElementById('my-score').textContent = myScore;
+  const t = document.getElementById('target');
+  t.classList.add('hit-flash');
+  setTimeout(hideTarget, 200);
+  showRoundResult('win', '🎉 勝ち！');
+  checkWin();
+}
+
+function showRoundResult(cls, msg) {
+  const el = document.getElementById('round-result');
+  el.className = 'round-result ' + cls;
+  el.textContent = msg;
+  if (!checkWin() && isHost) {
+    setTimeout(scheduleRound, 1800);
+  }
+}
+
+function checkWin() {
+  if (myScore >= WIN_SCORE) {
+    showWinner('🏆 あなたの勝ち！', '');
+    return true;
+  }
+  if (oppScore >= WIN_SCORE) {
+    showWinner('💀 あなたの負け...', '');
+    return true;
+  }
+  return false;
+}
+
+function showWinner(text, sub) {
+  document.getElementById('winner-text').textContent = text;
+  document.getElementById('winner-sub').textContent = `スコア ${myScore} - ${oppScore}`;
+  document.getElementById('winner-overlay').classList.add('show');
+}
+
+function resetGame() {
+  send({ type: 'reset' });
+  doReset();
+}
+
+function doReset() {
+  myScore = 0; oppScore = 0;
+  document.getElementById('my-score').textContent = '0';
+  document.getElementById('opp-score').textContent = '0';
+  document.getElementById('round-result').textContent = '';
+  document.getElementById('target-label').textContent = 'ターゲット出現待ち...';
+  document.getElementById('target').style.display = 'none';
+  document.getElementById('winner-overlay').classList.remove('show');
+  clearTimeout(targetTimeout);
+  roundActive = false;
+  document.getElementById('start-btn').disabled = !peerId;
+  if (isHost) setStatus('🟢 相手が接続されました！', 'connected');
+}
+
+init();
+</script>
+</body>
+</html>
